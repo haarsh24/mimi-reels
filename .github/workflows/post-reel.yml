@@ -1,0 +1,35 @@
+name: Post reel to Instagram
+on:
+  workflow_dispatch:
+    inputs:
+      reel_id:
+        description: "Reel to post right now (e.g. reel-019). Leave empty to post approved + due items only."
+        required: false
+  schedule:
+    - cron: "*/20 * * * *"   # checks the queue every 20 min; posts items with approved=true and publish_at in the past
+permissions:
+  contents: write
+concurrency: post-reel
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post
+        env:
+          IG_ID_MIMI: ${{ secrets.IG_ID_MIMI }}
+          IG_TOKEN_MIMI: ${{ secrets.IG_TOKEN_MIMI }}
+          IG_ID_HARSH: ${{ secrets.IG_ID_HARSH }}
+          IG_TOKEN_HARSH: ${{ secrets.IG_TOKEN_HARSH }}
+        run: |
+          if [ -n "${{ github.event.inputs.reel_id }}" ]; then
+            python3 scripts/post_ig.py --id "${{ github.event.inputs.reel_id }}"
+          else
+            python3 scripts/post_ig.py --due
+          fi
+      - name: Record what was posted
+        run: |
+          git config user.name "post-bot"
+          git config user.email "post-bot@users.noreply.github.com"
+          git add post-queue
+          git diff --cached --quiet || (git commit -m "posted: update queue" && git push)
